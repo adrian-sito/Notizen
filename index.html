@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notizen">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Notizen</title>
+<style>
+:root{
+  --bg:#F2F2F7;--card:#FFFFFF;--note:#FFFFFF;--text:#000000;--sec:#8A8A8E;--ter:#A5A5AA;
+  --sep:rgba(60,60,67,.22);--accent:#D9A400;--field:rgba(118,118,128,.12);--bar:rgba(249,249,249,.88);
+  --danger:#FF3B30;
+}
+html[data-theme="dark"]{
+  --bg:#000000;--card:#1C1C1E;--note:#000000;--text:#FFFFFF;--sec:#8D8D93;--ter:#636366;
+  --sep:rgba(84,84,88,.55);--accent:#FFD60A;--field:rgba(118,118,128,.24);--bar:rgba(22,22,24,.88);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text)}
+body{position:fixed;inset:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  font-size:17px;-webkit-font-smoothing:antialiased;touch-action:manipulation;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+svg{display:block}
+
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);
+  transform:translateX(100%);transition:transform .38s cubic-bezier(.2,.85,.25,1);will-change:transform}
+.screen.active{transform:translateX(0)}
+.screen.behind{transform:translateX(-28%)}
+.screen.noanim{transition:none}
+
+.nav{flex:none;padding-top:env(safe-area-inset-top);background:var(--bg)}
+.nav-in{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 4px}
+.back{display:flex;align-items:center;gap:2px;color:var(--accent);font-size:17px;padding:8px 6px;height:44px}
+.back svg{width:13px;height:21px}
+.nav-r{display:flex;align-items:center;gap:18px;padding-right:8px;color:var(--accent)}
+.nav-r svg{width:24px;height:24px}
+.nav-title{position:absolute;left:50%;transform:translateX(-50%);font-weight:600;font-size:17px}
+
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+
+/* Übersicht */
+.big{font-size:34px;font-weight:700;letter-spacing:.2px;padding:2px 20px 8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.search{margin:0 16px 14px;height:36px;border-radius:10px;background:var(--field);display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--sec)}
+.search svg{width:16px;height:16px;flex:none}
+.search input{flex:1;border:0;outline:0;background:transparent;font-size:17px;color:var(--text);min-width:0}
+.search input::placeholder{color:var(--sec)}
+.sec-h{font-size:20px;font-weight:700;padding:14px 20px 8px}
+.card{background:var(--card);border-radius:10px;margin:0 16px;overflow:hidden}
+.row{padding:11px 16px 11px 20px;position:relative;cursor:pointer}
+.row:active{background:var(--field)}
+.row+.row::before{content:"";position:absolute;top:0;left:20px;right:0;height:.5px;background:var(--sep)}
+.r-title{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-sub{font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-date{color:var(--text);opacity:.62;margin-right:7px}
+.r-prev{color:var(--sec)}
+.spacer{height:110px}
+
+.toolbar{flex:none;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  border-top:.5px solid var(--sep);padding-bottom:env(safe-area-inset-bottom)}
+.tb-in{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:var(--accent)}
+.tb-in svg{width:25px;height:25px}
+.count{font-size:11px;color:var(--text);position:absolute;left:50%;transform:translateX(-50%)}
+
+/* Notiz */
+#note{background:var(--note)}
+#note .nav{background:var(--note)}
+.n-date{text-align:center;color:var(--sec);font-size:13px;padding:4px 0 14px}
+.n-wrap{padding:0 20px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.n-title{font-size:28px;font-weight:700;line-height:1.2;margin-bottom:10px;outline:none;word-wrap:break-word}
+.n-body{font-size:17px;line-height:1.38;white-space:pre-wrap;word-wrap:break-word;outline:none;min-height:60vh}
+.li{display:flex}
+.li .num{flex:none;min-width:30px;padding-right:6px;text-align:right}
+.li .txt{flex:1}
+.editable .n-wrap{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.dot{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 40px);width:5px;height:5px;border-radius:3px;
+  background:var(--sec);opacity:0;transform:translateX(-50%);transition:opacity .25s;pointer-events:none}
+.dot.on{opacity:.45}
+
+/* Einstellungen */
+.g-h{font-size:13px;color:var(--sec);text-transform:uppercase;padding:22px 32px 7px;letter-spacing:.2px}
+.g-f{font-size:13px;color:var(--sec);padding:7px 32px 0;line-height:1.35}
+.cell{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 16px;position:relative;background:var(--card)}
+.cell+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.cell.link{cursor:pointer}
+.cell.link:active{background:var(--field)}
+.cell .lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .val{color:var(--sec);font-size:15px;white-space:nowrap}
+.chev{width:8px;height:14px;color:var(--ter);flex:none}
+.accent{color:var(--accent)}
+.danger{color:var(--danger)}
+.seg{display:flex;background:var(--field);border-radius:9px;padding:2px;width:100%}
+.seg button{flex:1;padding:6px 4px;border-radius:7px;font-size:13px;font-weight:500}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+html[data-theme="dark"] .seg button.on{background:#636366}
+.tog{position:relative;width:51px;height:31px;flex:none}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog span{position:absolute;inset:0;border-radius:16px;background:var(--field);transition:background .2s}
+.tog span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+  box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .2s}
+.tog input:checked+span{background:#34C759}
+.tog input:checked+span::after{transform:translateX(20px)}
+.fld{width:100%;border:0;outline:0;background:transparent;font-size:17px;padding:2px 0}
+.ta{width:100%;border:0;outline:0;background:transparent;font-size:15px;line-height:1.4;resize:vertical;min-height:180px;padding:4px 0}
+.small{font-size:13px;color:var(--sec)}
+.num-in{width:70px;text-align:right;border:0;outline:0;background:transparent;font-size:17px;color:var(--sec)}
+.stack{display:block}
+.stack .small{margin-bottom:4px}
+
+/* Hilfe */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;z-index:50}
+.sheet.on{display:flex}
+.sheet-in{background:var(--card);width:100%;max-height:88%;overflow-y:auto;border-radius:14px 14px 0 0;
+  padding:22px 22px calc(22px + env(safe-area-inset-bottom));line-height:1.45;font-size:15px}
+.sheet-in h2{font-size:22px;margin-bottom:10px}
+.sheet-in h3{font-size:16px;margin:16px 0 6px}
+.sheet-in p{margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:150px;margin:8px 0}
+.grid div{aspect-ratio:1;border-radius:6px;background:var(--field);display:flex;align-items:center;justify-content:center;font-weight:600}
+.btn{display:block;width:100%;margin-top:18px;padding:14px;border-radius:12px;background:var(--accent);color:#000;font-weight:600;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- Übersicht -->
+<section class="screen active" id="home">
+  <div class="nav"><div class="nav-in">
+    <button class="back" id="foldersBtn"><svg viewBox="0 0 13 21"><path d="M11 2 2.5 10.5 11 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Ordner</button>
+    <div class="nav-r"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.4" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="16.6" cy="12" r="1.4" fill="currentColor"/></svg></div>
+  </div></div>
+  <div class="scroll" id="homeScroll">
+    <h1 class="big" id="bigTitle">Notizen</h1>
+    <label class="search"><svg viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m10.8 10.8 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="search" type="search" placeholder="Suchen" autocomplete="off" autocorrect="off">
+      <svg viewBox="0 0 16 16"><rect x="5.3" y="1.2" width="5.4" height="9" rx="2.7" fill="currentColor"/><path d="M3 7.6a5 5 0 0 0 10 0M8 12.6v2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </label>
+    <div id="list"></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="toolbar"><div class="tb-in" style="position:relative">
+    <span style="width:25px"></span>
+    <span class="count" id="count"></span>
+    <button id="compose" aria-label="Neue Notiz"><svg viewBox="0 0 26 26"><path d="M20.5 13.5V21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M21.4 2.6a1.9 1.9 0 0 1 2.7 2.7L13.6 15.8l-3.6.9.9-3.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
+  </div></div>
+</section>
+
+<!-- Notiz -->
+<section class="screen" id="note">
+  <div class="nav"><div class="nav-in">
+    <button class="back" id="noteBack"><svg viewBox="0 0 13 21"><path d="M11 2 2.5 10.5 11 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Notizen</button>
+    <div class="nav-r">
+      <svg viewBox="0 0 24 24"><path d="M12 15V2.8M7.8 6.8 12 2.6l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 9.5H6.5a1.5 1.5 0 0 0-1.5 1.5v9a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9a1.5 1.5 0 0 0-1.5-1.5h-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.4" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="16.6" cy="12" r="1.4" fill="currentColor"/></svg>
+    </div>
+  </div></div>
+  <div class="dot" id="dot"></div>
+  <div class="scroll" id="noteScroll">
+    <div class="n-date" id="nDate"></div>
+    <div class="n-wrap" id="nWrap"></div>
+    <div style="height:120px"></div>
+  </div>
+  <div class="toolbar"><div class="tb-in">
+    <svg viewBox="0 0 26 26"><circle cx="5" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="19" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7h13M10 19h13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 26 26"><path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h2.8l1.6-2.2h6.2L17.7 7h2.8A2.5 2.5 0 0 1 23 9.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 3 18.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <svg viewBox="0 0 26 26"><path d="M17.5 3.5 22.5 8.5 9.5 21.5 3.5 22.5 4.5 16.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 6l5 5" stroke="currentColor" stroke-width="1.6"/></svg>
+    <svg viewBox="0 0 26 26"><path d="M20.5 13.5V21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M21.4 2.6a1.9 1.9 0 0 1 2.7 2.7L13.6 15.8l-3.6.9.9-3.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+  </div></div>
+</section>
+
+<!-- Einstellungen -->
+<section class="screen" id="settings">
+  <div class="nav"><div class="nav-in">
+    <button class="back" id="setBack"><svg viewBox="0 0 13 21"><path d="M11 2 2.5 10.5 11 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Notizen</button>
+    <span class="nav-title">Einstellungen</span><span style="width:60px"></span>
+  </div></div>
+  <div class="scroll" id="setScroll"></div>
+</section>
+
+<!-- Notiz bearbeiten -->
+<section class="screen" id="edit">
+  <div class="nav"><div class="nav-in">
+    <button class="back" id="editBack"><svg viewBox="0 0 13 21"><path d="M11 2 2.5 10.5 11 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Einstellungen</button>
+    <span class="nav-title" id="editTitle">Notiz</span><span style="width:60px"></span>
+  </div></div>
+  <div class="scroll" id="editScroll"></div>
+</section>
+
+<div class="sheet" id="help"><div class="sheet-in" id="helpIn"></div></div>
+
+<script>
+(function(){
+"use strict";
+const KEY = "notizenForce.v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const DAY = 86400000;
+
+/* ---------- Beispieldaten ---------- */
+const OBJEKTE = ["Ein Schlüsselbund","Eine Kaffeetasse","Ein Bleistift","Eine Sonnenbrille","Ein Kopfkissen","Eine Gitarre","Ein Regenschirm","Ein Tennisball","Eine Zahnbürste","Ein Wecker","Ein Kochlöffel","Eine Kerze","Ein Fahrradhelm","Ein Teddybär","Eine Gabel","Ein Notizbuch","Eine Schere","Ein Kaktus","Ein Paar Socken","Ein Taschenrechner","Eine Taschenlampe","Ein Lineal","Eine Wolldecke","Ein Spiegel","Ein Hammer","Eine Banane","Ein Briefumschlag","Ein Radiergummi","Eine Armbanduhr","Ein Rucksack","Ein Fussball","Eine Bratpfanne","Ein Handtuch","Eine Brieftasche","Ein Kopfhörer","Ein Blumentopf","Ein Apfel","Eine Wasserflasche","Ein Kamm","Ein Schraubenzieher","Ein Kugelschreiber","Ein Stuhl","Eine Mütze","Ein Würfel","Ein Buch","Eine Schneekugel","Ein Luftballon","Ein Fotoalbum","Ein Toaster","Eine Muschel","Ein Spielzeugauto","Ein Paar Handschuhe","Ein Klebeband","Eine Landkarte","Ein Schal","Ein Bilderrahmen","Eine Giesskanne","Ein Feuerzeug","Eine Zitrone","Ein Badeentchen","Ein Puzzle","Eine Postkarte","Ein Schneebesen","Ein Paar Turnschuhe","Eine Mundharmonika","Ein Meterstab","Ein Springseil","Eine Teekanne","Ein Kartenspiel","Ein Magnet","Eine Brille","Ein Papierflieger","Eine Krawatte","Ein Dosenöffner","Ein Föhn","Ein Schachbrett","Eine Fernbedienung","Ein Ladekabel","Ein Glas Honig","Ein Pinsel","Eine Trillerpfeife","Ein Sparschwein","Ein Hufeisen","Eine Lupe","Ein Kompass","Ein Bumerang","Eine Murmel","Ein Kreisel","Eine Sanduhr","Ein Fernglas","Ein Stück Seife","Ein Anker","Eine Feder","Ein Tannenzapfen","Eine Mausefalle","Ein Kaugummi","Eine Laterne","Ein Joghurt","Ein Vogelhaus"];
+
+function beispiele(){
+  const now = Date.now();
+  return {
+    notes: [
+      {id:uid(), type:"text", ts: now - 3*3600000, body:"Einkaufsliste\nMilch\nBrot\nÄpfel\nKäse\nKaffee\nWaschmittel"},
+      {id:uid(), type:"text", ts: now - 1*DAY - 5*3600000, body:"Gitarre\nAkkorde üben: G – Em – C – D\nZupfmuster 10 Min. täglich\nNeues Lied raushören"},
+      {id:uid(), type:"list", ts: now - 2*DAY - 2*3600000, title:"100 Gegenstände", force:"Eine Glühbirne",
+        mode:"insert", start:57, items: OBJEKTE.join("\n")},
+      {id:uid(), type:"predict", ts: now - 5*DAY - 7*3600000, title:"Vorhersage", prefix:"", placeholder:"",
+        template:"Ich wusste, dass du die {n} wählst.", lines:""},
+      {id:uid(), type:"text", ts: now - 12*DAY, body:"Geschenkideen\nBuch für Mama\nKonzertkarten\nPflanze fürs Büro"},
+      {id:uid(), type:"text", ts: now - 41*DAY, body:"Filme\nAm Wochenende schauen\nDokumentarfilm über Ozeane\nKlassiker aus den 80ern"}
+    ],
+    settings: {theme:"auto", hideNumbers:false, confirm:true, helpSeen:false}
+  };
+}
+
+let state = null;
+try { const s = localStorage.getItem(KEY); if (s) state = JSON.parse(s); } catch(e) {}
+if (!state || !Array.isArray(state.notes)) state = beispiele();
+state.settings = Object.assign({theme:"auto", hideNumbers:false, confirm:true, helpSeen:false}, state.settings || {});
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+/* Laufzeit: eingegebene Zahl pro Notiz (nicht gespeichert) */
+const applied = {};
+
+/* ---------- Erscheinungsbild ---------- */
+const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function applyTheme(){
+  const t = state.settings.theme;
+  const dark = t === "dark" || (t === "auto" && mq && mq.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+if (mq) { try { mq.addEventListener("change", applyTheme); } catch(e) { mq.addListener && mq.addListener(applyTheme); } }
+applyTheme();
+
+/* ---------- Datum ---------- */
+const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const WT = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const pad = n => String(n).padStart(2, "0");
+const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+function daysAgo(ts){ return Math.round((startOfDay(Date.now()) - startOfDay(ts)) / DAY); }
+function sectionLabel(ts){
+  const d = daysAgo(ts), dt = new Date(ts), now = new Date();
+  if (d <= 0) return "Heute";
+  if (d === 1) return "Gestern";
+  if (d < 7) return "Vorherige 7 Tage";
+  if (d < 30) return "Vorherige 30 Tage";
+  return dt.getFullYear() === now.getFullYear() ? MON[dt.getMonth()] : String(dt.getFullYear());
+}
+function shortDate(ts){
+  const d = daysAgo(ts), dt = new Date(ts);
+  if (d <= 0) return pad(dt.getHours()) + ":" + pad(dt.getMinutes());
+  if (d === 1) return "Gestern";
+  if (d < 7) return WT[dt.getDay()];
+  return pad(dt.getDate()) + "." + pad(dt.getMonth()+1) + "." + String(dt.getFullYear()).slice(2);
+}
+function longDate(ts){
+  const dt = new Date(ts);
+  return dt.getDate() + ". " + MON[dt.getMonth()] + " " + dt.getFullYear() + " um " + pad(dt.getHours()) + ":" + pad(dt.getMinutes());
+}
+
+/* ---------- Force-Logik ---------- */
+const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
+function clampPos(n){ n = parseInt(n, 10); if (isNaN(n)) n = 1; return Math.min(100, Math.max(1, n)); }
+function listItems(note){
+  const it = lines(note.items);
+  const force = note.force || "";
+  const n = applied[note.id] != null ? applied[note.id] : (note.mode === "replace" ? null : clampPos(note.start));
+  if (note.mode === "replace") {
+    const base = it.slice(0, 100); while (base.length < 100) base.push("…");
+    if (n != null) base[n-1] = force;
+    return base;
+  }
+  if (note.mode === "cut") {
+    const base = [force].concat(it.slice(0, 99)); while (base.length < 100) base.push("…");
+    const res = new Array(100);
+    for (let i = 0; i < 100; i++) res[i] = base[((i - (n-1)) % 100 + 100) % 100];
+    return res;
+  }
+  const base = it.slice(0, 99); while (base.length < 99) base.push("…");
+  base.splice(n-1, 0, force);
+  return base;
+}
+function prediction(note){
+  const n = applied[note.id];
+  if (n == null) return null;
+  const l = String(note.lines || "").split("\n");
+  let txt = (l[n-1] || "").trim();
+  if (!txt) txt = String(note.template || "").replace(/\{n\}/g, n);
+  return (note.prefix ? note.prefix + "\n" : "") + txt;
+}
+
+/* ---------- Titel / Vorschau ---------- */
+function noteTitle(n){
+  if (n.type === "text") return lines(n.body)[0] || "Neue Notiz";
+  return n.title || "Neue Notiz";
+}
+function notePreview(n){
+  if (n.type === "text") return lines(n.body)[1] || "Kein weiterer Text";
+  if (n.type === "list") return listItems(n)[0] || "Kein weiterer Text";
+  const p = prediction(n);
+  if (p) return lines(p)[0];
+  return lines(n.placeholder)[0] || "Kein weiterer Text";
+}
+
+/* ---------- Navigation ---------- */
+const stack = ["home"];
+function push(id){
+  const cur = $(stack[stack.length-1]); cur.classList.remove("active"); cur.classList.add("behind");
+  const nx = $(id); nx.classList.add("active"); nx.classList.remove("behind");
+  stack.push(id);
+}
+function pop(){
+  if (stack.length < 2) return;
+  const cur = $(stack.pop()); cur.classList.remove("active");
+  const pv = $(stack[stack.length-1]); pv.classList.remove("behind"); pv.classList.add("active");
+}
+
+/* ---------- Übersicht ---------- */
+function renderHome(){
+  const q = $("search").value.trim().toLowerCase();
+  const notes = state.notes.slice().sort((a,b) => b.ts - a.ts)
+    .filter(n => !q || (noteTitle(n) + " " + notePreview(n)).toLowerCase().includes(q));
+  let html = "", lastLabel = null;
+  notes.forEach(n => {
+    const lab = sectionLabel(n.ts);
+    if (lab !== lastLabel) {
+      if (lastLabel !== null) html += "</div>";
+      html += '<div class="sec-h">' + esc(lab) + '</div><div class="card">';
+      lastLabel = lab;
+    }
+    html += '<div class="row" data-id="' + n.id + '"><div class="r-title">' + esc(noteTitle(n)) +
+      '</div><div class="r-sub"><span class="r-date">' + esc(shortDate(n.ts)) + '</span><span class="r-prev">' +
+      esc(notePreview(n)) + '</span></div></div>';
+  });
+  if (lastLabel !== null) html += "</div>";
+  $("list").innerHTML = html;
+  const c = state.notes.length;
+  $("count").textContent = c + (c === 1 ? " Notiz" : " Notizen");
+}
+$("search").addEventListener("input", renderHome);
+$("list").addEventListener("click", e => {
+  const r = e.target.closest(".row"); if (r) openNote(r.dataset.id);
+});
+$("compose").addEventListener("click", () => {
+  const n = {id:uid(), type:"text", ts:Date.now(), body:""};
+  state.notes.push(n); save(); openNote(n.id, true);
+});
+
+/* Versteckter Zugang zu den Einstellungen: «Notizen» 1 Sekunde gedrückt halten */
+(function(){
+  let t = null;
+  const el = $("bigTitle");
+  el.addEventListener("pointerdown", () => { clearTimeout(t); t = setTimeout(openSettings, 900); });
+  ["pointerup","pointercancel","pointerleave"].forEach(ev => el.addEventListener(ev, () => clearTimeout(t)));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+})();
+
+/* ---------- Notiz ---------- */
+let current = null;
+const inp = {armed:false, digits:"", reset:null, lp:null, sx:0, sy:0, moved:false, handled:false, active:false};
+
+function renderNoteBody(){
+  const n = current, wrap = $("nWrap");
+  $("note").classList.toggle("editable", n.type === "text");
+  $("nDate").textContent = longDate(n.ts);
+  if (n.type === "text") {
+    const l = String(n.body || "").split("\n");
+    wrap.innerHTML = '<div class="n-title" id="tEd" contenteditable="true"></div><div class="n-body" id="bEd" contenteditable="true"></div>';
+    $("tEd").textContent = l[0] || "";
+    $("bEd").textContent = l.slice(1).join("\n");
+    return;
+  }
+  let body = "";
+  if (n.type === "list") {
+    const items = listItems(n), hide = state.settings.hideNumbers;
+    body = items.map((t, i) => hide ? '<div>' + esc(t) + '</div>'
+      : '<div class="li"><span class="num">' + (i+1) + '.</span><span class="txt">' + esc(t) + '</span></div>').join("");
+  } else {
+    const p = prediction(n);
+    body = esc(p != null ? p : (n.placeholder || ""));
+  }
+  wrap.innerHTML = '<div class="n-title">' + esc(n.title || "") + '</div><div class="n-body">' + body + '</div>';
+}
+function openNote(id, focus){
+  current = state.notes.find(n => n.id === id); if (!current) return;
+  renderNoteBody();
+  $("noteScroll").scrollTop = 0;
+  inp.armed = current.type !== "text"; inp.digits = ""; clearTimeout(inp.reset);
+  push("note");
+  if (focus && current.type === "text") setTimeout(() => $("tEd") && $("tEd").focus(), 380);
+}
+$("noteBack").addEventListener("click", () => {
+  if (current && current.type === "text") {
+    const t = ($("tEd").innerText || "").replace(/\n+$/, "");
+    const b = ($("bEd").innerText || "").replace(/\n+$/, "");
+    const body = (t + (b ? "\n" + b : "")).trim() ? t + (b ? "\n" + b : "") : "";
+    if (!body.trim()) state.notes = state.notes.filter(n => n.id !== current.id);
+    else if (body !== current.body) { current.body = body; current.ts = Date.now(); }
+    save();
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  }
+  inp.armed = false;
+  renderHome(); pop();
+});
+
+/* Unsichtbares 3×3-Raster: 1 2 3 / 4 5 6 / 7 8 9, langes Drücken = 0, immer zwei Ziffern (00 = 100) */
+function addDigit(d){
+  inp.digits += d;
+  clearTimeout(inp.reset);
+  if (inp.digits.length >= 2) {
+    let n = parseInt(inp.digits.slice(0,2), 10); if (n === 0) n = 100;
+    inp.digits = ""; inp.armed = false;
+    applied[current.id] = n;
+    const st = $("noteScroll").scrollTop;
+    renderNoteBody();
+    $("noteScroll").scrollTop = st;
+    if (state.settings.confirm) { const dt = $("dot"); dt.classList.add("on"); setTimeout(() => dt.classList.remove("on"), 700); }
+  } else {
+    inp.reset = setTimeout(() => { inp.digits = ""; }, 3500);
+  }
+}
+(function(){
+  const el = $("noteScroll");
+  el.addEventListener("pointerdown", e => {
+    if (!inp.armed || !e.isPrimary) return;
+    inp.active = true; inp.sx = e.clientX; inp.sy = e.clientY; inp.moved = false; inp.handled = false;
+    clearTimeout(inp.lp);
+    inp.lp = setTimeout(() => { if (inp.active && !inp.moved) { inp.handled = true; addDigit("0"); } }, 500);
+  });
+  el.addEventListener("pointermove", e => {
+    if (!inp.active) return;
+    if (Math.abs(e.clientX - inp.sx) > 10 || Math.abs(e.clientY - inp.sy) > 10) { inp.moved = true; clearTimeout(inp.lp); }
+  });
+  el.addEventListener("pointercancel", () => { inp.active = false; inp.moved = true; clearTimeout(inp.lp); });
+  el.addEventListener("pointerup", e => {
+    clearTimeout(inp.lp);
+    if (!inp.active) return;
+    inp.active = false;
+    if (!inp.armed || inp.moved || inp.handled) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const col = Math.min(2, Math.floor(e.clientX / w * 3));
+    const row = Math.min(2, Math.floor(e.clientY / h * 3));
+    addDigit(String(row * 3 + col + 1));
+  });
+  el.addEventListener("contextmenu", e => { if (current && current.type !== "text") e.preventDefault(); });
+})();
+
+/* ---------- Einstellungen ---------- */
+const CHEV = '<svg class="chev" viewBox="0 0 8 14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TYPNAME = {text:"Textnotiz", list:"Force-Liste", predict:"Vorhersage"};
+const MODENAME = {insert:"Einschieben", replace:"Ersetzen", cut:"Abheben"};
+
+function seg(name, opts, val){
+  return '<div class="seg" data-seg="' + name + '">' + Object.keys(opts).map(k =>
+    '<button data-v="' + k + '" class="' + (k === val ? "on" : "") + '">' + opts[k] + '</button>').join("") + '</div>';
+}
+function tog(name, on){
+  return '<label class="tog"><input type="checkbox" data-tog="' + name + '"' + (on ? " checked" : "") + '><span></span></label>';
+}
+
+function renderSettings(){
+  const s = state.settings;
+  const notes = state.notes.slice().sort((a,b) => b.ts - a.ts);
+  let h = '<div class="g-h">Notizen</div><div class="card">';
+  notes.forEach(n => {
+    h += '<div class="cell link" data-edit="' + n.id + '"><span class="lbl">' + esc(noteTitle(n)) +
+      '</span><span class="val">' + TYPNAME[n.type] + '</span>' + CHEV + '</div>';
+  });
+  h += '</div><div class="g-h">Neue Notiz</div><div class="card">' +
+    '<div class="cell link" data-new="list"><span class="lbl accent">Force-Liste hinzufügen</span></div>' +
+    '<div class="cell link" data-new="predict"><span class="lbl accent">Vorhersage hinzufügen</span></div>' +
+    '<div class="cell link" data-new="text"><span class="lbl accent">Textnotiz (Ablenkung) hinzufügen</span></div></div>';
+  h += '<div class="g-h">Darstellung</div><div class="card">' +
+    '<div class="cell">' + seg("theme", {auto:"Automatisch", light:"Hell", dark:"Dunkel"}, s.theme) + '</div>' +
+    '<div class="cell"><span class="lbl">Nummern ausblenden</span>' + tog("hideNumbers", s.hideNumbers) + '</div>' +
+    '<div class="cell"><span class="lbl">Eingabe bestätigen</span>' + tog("confirm", s.confirm) + '</div></div>' +
+    '<div class="g-f">«Eingabe bestätigen» zeigt nach der zweiten Ziffer kurz einen kaum sichtbaren Punkt oben in der Mitte.</div>';
+  h += '<div class="g-h">Hilfe</div><div class="card">' +
+    '<div class="cell link" id="showHelp"><span class="lbl">Anleitung</span>' + CHEV + '</div>' +
+    '<div class="cell link" id="resetAll"><span class="lbl danger">Beispiele wiederherstellen</span></div></div>' +
+    '<div class="g-f">Ersetzt alle Notizen durch die Beispiele.</div><div style="height:60px"></div>';
+  $("setScroll").innerHTML = h;
+}
+function openSettings(){ if (stack[stack.length-1] !== "home") return; renderSettings(); push("settings"); }
+$("setBack").addEventListener("click", () => { renderHome(); pop(); });
+
+$("setScroll").addEventListener("click", e => {
+  const ed = e.target.closest("[data-edit]");
+  if (ed) { openEdit(ed.dataset.edit); return; }
+  const nw = e.target.closest("[data-new]");
+  if (nw) {
+    const t = nw.dataset.new, base = {id:uid(), type:t, ts:Date.now() - 3*DAY};
+    if (t === "list") Object.assign(base, {title:"Neue Liste", force:"", mode:"insert", start:50, items:""});
+    if (t === "predict") Object.assign(base, {title:"Vorhersage", prefix:"", placeholder:"", template:"Ich wusste, dass du die {n} wählst.", lines:""});
+    if (t === "text") Object.assign(base, {body:"Neue Notiz"});
+    state.notes.push(base); save(); renderSettings(); openEdit(base.id); return;
+  }
+  const sb = e.target.closest("[data-seg] button");
+  if (sb) {
+    state.settings.theme = sb.dataset.v; save(); applyTheme(); renderSettings(); return;
+  }
+  if (e.target.closest("#showHelp")) { showHelp(); return; }
+  const rs = e.target.closest("#resetAll");
+  if (rs) {
+    const lbl = rs.querySelector(".lbl");
+    if (rs.dataset.sure) { const keep = state.settings; state = beispiele(); state.settings = keep; save(); renderSettings(); renderHome(); }
+    else { rs.dataset.sure = "1"; lbl.textContent = "Nochmals tippen zum Bestätigen"; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; lbl.textContent = "Beispiele wiederherstellen"; } }, 3000); }
+  }
+});
+$("setScroll").addEventListener("change", e => {
+  const t = e.target.dataset && e.target.dataset.tog;
+  if (t) { state.settings[t] = e.target.checked; save(); }
+});
+
+/* ---------- Notiz bearbeiten ---------- */
+let editing = null;
+function openEdit(id){
+  editing = state.notes.find(n => n.id === id); if (!editing) return;
+  renderEdit(); $("editScroll").scrollTop = 0; push("edit");
+}
+function itemInfo(n){
+  const c = lines(n.items).length, need = n.mode === "replace" ? 100 : 99;
+  return c + " Einträge – benötigt: " + need + (n.mode === "replace" ? " (Force-Begriff nicht in der Liste)" : n.mode === "cut" ? " (ohne Force-Begriff; er steht gedanklich auf Platz 1)" : " (ohne Force-Begriff)");
+}
+function renderEdit(){
+  const n = editing;
+  $("editTitle").textContent = TYPNAME[n.type];
+  const ago = Math.max(0, daysAgo(n.ts));
+  let h = "";
+  if (n.type === "text") {
+    h += '<div class="g-h">Inhalt</div><div class="card"><div class="cell stack"><textarea class="ta" data-f="body" placeholder="Erste Zeile = Titel">' + esc(n.body || "") + '</textarea></div></div>';
+  } else {
+    h += '<div class="g-h">Titel</div><div class="card"><div class="cell"><input class="fld" data-f="title" value="' + esc(n.title || "") + '"></div></div>';
+  }
+  if (n.type === "list") {
+    h += '<div class="g-h">Force-Begriff</div><div class="card"><div class="cell"><input class="fld" data-f="force" placeholder="z. B. Eine Glühbirne" value="' + esc(n.force || "") + '"></div></div>';
+    h += '<div class="g-h">Methode</div><div class="card"><div class="cell">' + seg("mode", MODENAME, n.mode) + '</div>' +
+      (n.mode !== "replace" ? '<div class="cell"><span class="lbl">Startposition vor der Eingabe</span><input class="num-in" type="number" inputmode="numeric" min="1" max="100" data-f="start" value="' + clampPos(n.start) + '"></div>' : '') +
+      '</div><div class="g-f">' + ({
+        insert:"Der Force-Begriff wird an der genannten Zahl eingeschoben, die übrigen 99 Einträge rutschen nach.",
+        replace:"Die Liste bleibt unverändert, nur der Eintrag an der genannten Zahl wird durch den Force-Begriff ersetzt. Vor der Eingabe kommt der Begriff nirgends vor.",
+        cut:"Die Liste wird wie ein Kartenspiel abgehoben: Die Reihenfolge aller Einträge bleibt erhalten, nur der Anfang verschiebt sich."
+      })[n.mode] + '</div>';
+    h += '<div class="g-h">Einträge (einer pro Zeile)</div><div class="card"><div class="cell stack"><textarea class="ta" style="min-height:320px" data-f="items">' + esc(n.items || "") + '</textarea></div></div>' +
+      '<div class="g-f" id="itemInfo">' + esc(itemInfo(n)) + '</div>';
+  }
+  if (n.type === "predict") {
+    h += '<div class="g-h">Text vor der Eingabe</div><div class="card"><div class="cell stack"><textarea class="ta" style="min-height:80px" data-f="placeholder" placeholder="leer lassen = leere Notiz">' + esc(n.placeholder || "") + '</textarea></div></div>';
+    h += '<div class="g-h">Text vor jeder Enthüllung</div><div class="card"><div class="cell stack"><textarea class="ta" style="min-height:60px" data-f="prefix" placeholder="optional">' + esc(n.prefix || "") + '</textarea></div></div>';
+    h += '<div class="g-h">Vorhersagen 1–100 (Zeile = Zahl)</div><div class="card"><div class="cell stack"><textarea class="ta" style="min-height:260px" data-f="lines" placeholder="Zeile 1 = Vorhersage für 1, Zeile 2 = für 2 …">' + esc(n.lines || "") + '</textarea></div></div>';
+    h += '<div class="g-h">Vorlage für leere Zeilen</div><div class="card"><div class="cell"><input class="fld" data-f="template" value="' + esc(n.template || "") + '"></div></div>' +
+      '<div class="g-f">{n} wird durch die genannte Zahl ersetzt. Gilt für jede Zahl, deren Zeile oben leer ist.</div>';
+  }
+  h += '<div class="g-h">Datum</div><div class="card"><div class="cell"><span class="lbl">Zuletzt geändert vor … Tagen</span><input class="num-in" type="number" inputmode="numeric" min="0" max="999" data-f="ago" value="' + ago + '"></div></div>';
+  h += '<div class="g-h"></div><div class="card"><div class="cell link" id="delNote"><span class="lbl danger">Notiz löschen</span></div></div><div style="height:80px"></div>';
+  $("editScroll").innerHTML = h;
+}
+$("editScroll").addEventListener("input", e => {
+  const f = e.target.dataset && e.target.dataset.f; if (!f || !editing) return;
+  if (f === "ago") {
+    const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+    const t = new Date(editing.ts), base = new Date(); base.setHours(t.getHours(), t.getMinutes(), 0, 0);
+    editing.ts = base.getTime() - d*DAY;
+  } else if (f === "start") {
+    editing.start = clampPos(e.target.value);
+  } else editing[f] = e.target.value;
+  delete applied[editing.id];
+  if (f === "items") { const ii = $("itemInfo"); if (ii) ii.textContent = itemInfo(editing); }
+  save();
+});
+$("editScroll").addEventListener("click", e => {
+  const sb = e.target.closest('[data-seg="mode"] button');
+  if (sb) { editing.mode = sb.dataset.v; delete applied[editing.id]; save(); renderEdit(); return; }
+  const del = e.target.closest("#delNote");
+  if (del) {
+    const lbl = del.querySelector(".lbl");
+    if (del.dataset.sure) { state.notes = state.notes.filter(n => n.id !== editing.id); save(); renderSettings(); pop(); }
+    else { del.dataset.sure = "1"; lbl.textContent = "Nochmals tippen zum Löschen"; setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; lbl.textContent = "Notiz löschen"; } }, 3000); }
+  }
+});
+$("editBack").addEventListener("click", () => { renderSettings(); pop(); });
+
+/* ---------- Anleitung ---------- */
+function showHelp(){
+  $("helpIn").innerHTML =
+    '<h2>Anleitung</h2>' +
+    '<h3>Zahl eingeben</h3><p>Öffne eine Force-Liste oder Vorhersage. Tippe danach unsichtbar auf den Bildschirm – er ist in neun Felder geteilt:</p>' +
+    '<div class="grid"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div>' +
+    '<p><b>0</b> = einen Moment (½ Sekunde) gedrückt halten.</p>' +
+    '<p>Gib <b>immer zwei Ziffern</b> ein: 7 → 0 7, 42 → 4 2, 100 → 0 0. Scrollen zählt nicht als Eingabe. Nach der zweiten Ziffer ändert sich die Notiz sofort und weitere Berührungen werden ignoriert – du kannst das Handy also gefahrlos übergeben. Für eine neue Eingabe die Notiz schliessen und neu öffnen.</p>' +
+    '<p>Hast du dich nach der ersten Ziffer vertippt, warte 4 Sekunden: Dann wird die Eingabe verworfen.</p>' +
+    '<h3>Einstellungen</h3><p>Halte in der Übersicht den grossen Titel <b>«Notizen»</b> eine Sekunde gedrückt.</p>' +
+    '<h3>Auf den Home-Bildschirm</h3><p>In Safari: Teilen → «Zum Home-Bildschirm». So startet die App im Vollbild ohne Adressleiste. Daten bleiben nur auf diesem Gerät.</p>' +
+    '<button class="btn" id="helpOk">Verstanden</button>';
+  $("help").classList.add("on");
+}
+$("help").addEventListener("click", e => {
+  if (e.target.id === "helpOk" || e.target.id === "help") {
+    $("help").classList.remove("on");
+    if (!state.settings.helpSeen) { state.settings.helpSeen = true; save(); }
+  }
+});
+
+/* Start */
+renderHome();
+if (!state.settings.helpSeen) setTimeout(showHelp, 300);
+document.addEventListener("gesturestart", e => e.preventDefault());
+})();
+</script>
+</body>
+</html>
